@@ -72,7 +72,9 @@ def search_after(cursor: PageCursor | None) -> list[int | str] | None:
 
 def cursor_values(hit: dict[str, Any]) -> tuple[int, str]:
     match hit.get("sort"):
-        case [int() as timestamp, str() as identity] if type(timestamp) is int:
+        case [int() as timestamp, str() as identity] if (
+            type(timestamp) is int and identity.strip()
+        ):
             return timestamp, identity
         case _:
             raise ElasticsearchException()

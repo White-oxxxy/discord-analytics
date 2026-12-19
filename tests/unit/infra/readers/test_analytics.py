@@ -15,9 +15,16 @@ from src.application.ports.readers.exception import (
     InvalidAnalyticsDocumentException,
     InvalidAnalyticsQueryException,
 )
+from src.application.ports.readers.media_gallery.query import MediaGalleryQuery
+from src.application.ports.readers.media_gallery.read_model import GalleryCursor
+from src.application.ports.readers.query import PageCursor
+from src.application.ports.readers.reaction.query import ActiveReactionsQuery
 from src.application.ports.readers.statistics.exception import StatisticsException
 from src.application.ports.readers.statistics.query import (
+    EmojiTopQuery,
     MemberStatisticsQuery,
+    ParticipantRankingQuery,
+    RankingMetric,
     StatisticsQuery,
 )
 from src.infra.adapters.elasticsearch.adapter import (
@@ -34,7 +41,11 @@ from src.infra.projections.activity import ElasticsearchActivityTimelineProjecti
 from src.infra.projections.indices import AnalyticsIndices
 from src.infra.projections.message import MessageIndex
 from src.infra.readers.activity import ElasticsearchActivityTimelineReader
+from src.infra.readers.media import ElasticsearchMediaGalleryReader
+from src.infra.readers.reaction import ElasticsearchReactionReader
 from src.infra.readers.statistics.aggregations import AnalyticsReports
+from src.infra.readers.statistics.emoji import ElasticsearchEmojiTopReader
+from src.infra.readers.statistics.ranking import ElasticsearchParticipantRankingReader
 from src.infra.readers.statistics.summary import ElasticsearchStatisticsReader
 
 START = datetime(2026, 1, 1, tzinfo=UTC)
@@ -42,38 +53,108 @@ END = START + timedelta(days=1)
 
 
 @pytest.mark.parametrize("channels", [(), ("",), ("a", " ")])
-def test_channel_scope_cannot_silently_expand(channels: tuple[str, ...]) -> None:
+async def test_channel_scope_cannot_silently_expand(channels: tuple[str, ...]) -> None:
+    adapter = AsyncMock(spec=ElasticsearchAdapter)
+    reader = ElasticsearchActivityTimelineReader(
+        adapter, AnalyticsIndices("analytics"), AnalyticsDocumentConvertor()
+    )
+    query = ActivityTimelineQuery(
+        guild_discord_id="g",
+        channel_discord_ids=channels,
+        start=START,
+        end=END,
+    )
+
     with pytest.raises(InvalidAnalyticsQueryException):
-        ActivityTimelineQuery(
-            guild_discord_id="g",
-            channel_discord_ids=channels,
-            start=START,
-            end=END,
-        )
+        await reader.read(query)
+
+    adapter.search.assert_not_awaited()
 
 
-def test_invalid_period_or_limit() -> None:
+async def test_invalid_period_or_limit() -> None:
+    adapter = AsyncMock(spec=ElasticsearchAdapter)
+    reader = ElasticsearchActivityTimelineReader(
+        adapter, AnalyticsIndices("analytics"), AnalyticsDocumentConvertor()
+    )
     query = ActivityTimelineQuery(guild_discord_id="g", start=START, end=END)
-    for limit in (0, -1, 101, True):
+
+    for invalid in (
+        *(replace(query, limit=limit) for limit in (0, -1, 101, True)),
+        replace(query, guild_discord_id=" "),
+        replace(query, start=END),
+        replace(query, end=END.replace(tzinfo=None)),
+        replace(query, after=PageCursor(timestamp_ns=True, document_id="id")),
+        replace(query, after=PageCursor(timestamp_ns=1, document_id="")),
+    ):
         with pytest.raises(InvalidAnalyticsQueryException):
-            replace(query, limit=limit)
+            await reader.read(invalid)
+
+    adapter.search.assert_not_awaited()
+
+
+async def test_invalid_report_does_not_open_snapshot() -> None:
+    adapter = AsyncMock(spec=ElasticsearchAdapter)
+    reports = AnalyticsReports(
+        adapter, AnalyticsIndices("analytics"), MessageIndex("messages")
+    )
+    reader = ElasticsearchStatisticsReader(reports)
+    query = StatisticsQuery(
+        guild_discord_id="g", start=START, end=END, data_as_of=START
+    )
+    member = MemberStatisticsQuery(
+        guild_discord_id="g", start=START, end=END, data_as_of=END, user_id=""
+    )
+    ranking = ParticipantRankingQuery(
+        guild_discord_id="g",
+        start=START,
+        end=END,
+        data_as_of=END,
+        metric=RankingMetric.VOICE,
+        limit=0,
+    )
+    emoji = EmojiTopQuery(guild_discord_id="g", start=START, end=END, limit=101)
 
     with pytest.raises(InvalidAnalyticsQueryException):
-        replace(query, guild_discord_id=" ")
+        await reader.read(query)
 
     with pytest.raises(InvalidAnalyticsQueryException):
-        replace(query, start=END)
+        await reader.read_member(member)
 
     with pytest.raises(InvalidAnalyticsQueryException):
-        replace(query, end=END.replace(tzinfo=None))
+        await reader.read_member(replace(member, user_id="1", emoji_limit=0))
 
     with pytest.raises(InvalidAnalyticsQueryException):
-        StatisticsQuery(guild_discord_id="g", start=START, end=END, data_as_of=START)
+        await ElasticsearchParticipantRankingReader(reports).most_active(ranking)
 
     with pytest.raises(InvalidAnalyticsQueryException):
-        MemberStatisticsQuery(
-            guild_discord_id="g", start=START, end=END, data_as_of=END, user_id=""
-        )
+        await ElasticsearchEmojiTopReader(reports).read(emoji)
+
+    adapter.open_snapshot.assert_not_awaited()
+
+
+async def test_invalid_reaction_and_gallery_queries_do_not_search() -> None:
+    adapter = AsyncMock(spec=ElasticsearchAdapter)
+    indices = AnalyticsIndices("analytics")
+    convertor = AnalyticsDocumentConvertor()
+    reactions = ElasticsearchReactionReader(adapter, indices, convertor)
+    gallery = ElasticsearchMediaGalleryReader(adapter, indices, convertor)
+    active = ActiveReactionsQuery(guild_discord_id="g", message_id="")
+    cursor = GalleryCursor(previous_message=None, message_id="id", offset=-1)
+    query = MediaGalleryQuery(guild_discord_id="g", start=START, end=END, after=cursor)
+
+    with pytest.raises(InvalidAnalyticsQueryException):
+        await reactions.read_active(active)
+
+    with pytest.raises(InvalidAnalyticsQueryException):
+        await gallery.count(query)
+
+    previous = PageCursor(timestamp_ns=1, document_id="")
+    nested = replace(cursor, previous_message=previous, offset=0)
+
+    with pytest.raises(InvalidAnalyticsQueryException):
+        await gallery.read(replace(query, after=nested))
+
+    adapter.search.assert_not_awaited()
 
 
 async def test_reader_log_and_error_translation(

@@ -9,6 +9,7 @@ from src.application.ports.readers.activity_timeline.reader import (
     ActivityTimelineReader,
 )
 from src.application.ports.readers.read_model import Page
+from src.application.ports.readers.validator import validate_page
 from src.infra.projections.indices import AnalyticsIndex
 from src.infra.readers.base import ElasticsearchPageReader
 from src.infra.readers.filters import period, terms
@@ -19,6 +20,8 @@ class ElasticsearchActivityTimelineReader(
 ):
     @override
     async def read(self, query: ActivityTimelineQuery) -> Page[ActivityEvent]:
+        validate_page(query)
+
         filters = [
             period("effective_at", query),
             *terms(event_type=query.event_type, message_id=query.message_id),

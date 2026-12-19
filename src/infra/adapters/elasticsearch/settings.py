@@ -1,9 +1,4 @@
-import re
 from dataclasses import dataclass, field
-
-from src.infra.adapters.elasticsearch.exception import (
-    ElasticsearchConfigurationException,
-)
 
 
 @dataclass(
@@ -24,7 +19,3 @@ class ElasticsearchSettings:
 )
 class ElasticsearchIndex:
     name: str
-
-    def __post_init__(self) -> None:
-        if not re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,254}", self.name):
-            raise ElasticsearchConfigurationException()

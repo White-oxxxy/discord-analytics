@@ -10,6 +10,8 @@ from src.application.ports.readers.media_gallery.read_model import (
     MessageGallery,
 )
 from src.application.ports.readers.media_gallery.reader import MediaGalleryReader
+from src.application.ports.readers.media_gallery.validator import validate_gallery
+from src.domain.validators.values import non_blank
 from src.infra.projections.indices import AnalyticsIndex
 from src.infra.readers.base import ElasticsearchPageReader, reading
 from src.infra.readers.filters import (
@@ -61,6 +63,8 @@ class ElasticsearchMediaGalleryReader(ElasticsearchPageReader, MediaGalleryReade
 
     @override
     async def count(self, query: MediaGalleryQuery) -> int:
+        validate_gallery(query)
+
         with reading("media-gallery-count", query, MediaGalleryException):
             _, total = await self._search(query, count_only=True)
 
@@ -68,6 +72,8 @@ class ElasticsearchMediaGalleryReader(ElasticsearchPageReader, MediaGalleryReade
 
     @override
     async def read(self, query: MediaGalleryQuery) -> GalleryPage:
+        validate_gallery(query)
+
         with reading("media-gallery", query, MediaGalleryException):
             hits, total = await self._search(query, count_only=False)
             entries: list[GalleryEntry] = []
@@ -77,7 +83,12 @@ class ElasticsearchMediaGalleryReader(ElasticsearchPageReader, MediaGalleryReade
             for hit in hits:
                 message = self._convertor.from_document(hit["_source"], MessageGallery)
 
-                if message.sent_at is None or message.deleted or not message.media:
+                if (
+                    message.sent_at is None
+                    or message.deleted
+                    or not message.media
+                    or not non_blank(message.message_id)
+                ):
                     raise InvalidAnalyticsDocumentException()
 
                 items = tuple(

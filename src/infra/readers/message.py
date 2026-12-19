@@ -10,6 +10,8 @@ from src.application.ports.readers.message_feed.read_model import (
     MessagePage,
 )
 from src.application.ports.readers.message_feed.reader import MessageFeedReader
+from src.application.ports.readers.message_feed.validator import validate_message_feed
+from src.application.projection.message.validator import MessageProjectionValidator
 from src.infra.adapters.elasticsearch.adapter import ElasticsearchAdapter
 from src.infra.adapters.elasticsearch.exception import ElasticsearchException
 from src.infra.adapters.log.constants import LogType
@@ -29,6 +31,8 @@ class ElasticsearchMessageFeedReader(MessageFeedReader):
 
     @override
     async def read(self, query: MessageFeedQuery) -> MessagePage:
+        validate_message_feed(query)
+
         after = query.after
         fields = {
             "index": self._index.name,
@@ -99,6 +103,9 @@ class ElasticsearchMessageFeedReader(MessageFeedReader):
                     self._convertor.from_document(hit["_source"])
                     for hit in hits[: query.limit]
                 )
+
+                for message in messages:
+                    MessageProjectionValidator.validate_model(message)
 
             except MessageFeedException as err:
                 logger.error(

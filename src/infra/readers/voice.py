@@ -1,6 +1,7 @@
 from typing import override
 
 from src.application.ports.readers.read_model import Page
+from src.application.ports.readers.validator import validate_page
 from src.application.ports.readers.voice_activity.exception import (
     VoiceActivityException,
 )
@@ -18,6 +19,8 @@ from src.infra.readers.filters import overlap, terms
 class ElasticsearchVoiceActivityReader(ElasticsearchPageReader, VoiceActivityReader):
     @override
     async def read_sessions(self, query: VoiceActivityQuery) -> Page[VoiceSession]:
+        validate_page(query)
+
         return await self._page(
             query,
             AnalyticsIndex.VOICE_SESSIONS,
@@ -30,6 +33,8 @@ class ElasticsearchVoiceActivityReader(ElasticsearchPageReader, VoiceActivityRea
 
     @override
     async def read_segments(self, query: VoiceActivityQuery) -> Page[VoiceStateSegment]:
+        validate_page(query)
+
         return await self._page(
             query,
             AnalyticsIndex.VOICE_SEGMENTS,

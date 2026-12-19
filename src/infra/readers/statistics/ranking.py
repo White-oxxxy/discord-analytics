@@ -8,7 +8,7 @@ from src.application.ports.readers.statistics.query import (
 )
 from src.application.ports.readers.statistics.read_model import ParticipantStatistics
 from src.application.ports.readers.statistics.reader import ParticipantRankingReader
-from src.infra.readers.statistics.aggregations import AnalyticsReports
+from src.infra.readers.statistics.aggregations import AnalyticsReports, confirmed_end
 
 
 @dataclass
@@ -20,7 +20,7 @@ class ElasticsearchParticipantRankingReader(ParticipantRankingReader):
         self, query: ParticipantRankingQuery
     ) -> tuple[ParticipantStatistics, ...]:
         async with self._reports.open("participant-ranking", query) as aggregations:
-            period = replace(query, end=query.confirmed_end)
+            period = replace(query, end=confirmed_end(query))
             messages = await aggregations.message_counts(period)
             reactions = {
                 bucket["key"]["actor_id"]: bucket["doc_count"]
@@ -50,6 +50,6 @@ class ElasticsearchParticipantRankingReader(ParticipantRankingReader):
     async def most_active(
         self, query: ParticipantRankingQuery
     ) -> ParticipantStatistics | None:
-        participants = await self.read(replace(query, limit=1))
+        participants = await self.read(query)
 
         return participants[0] if participants else None

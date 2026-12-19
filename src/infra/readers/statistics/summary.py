@@ -14,7 +14,7 @@ from src.application.ports.readers.statistics.read_model import (
     MemberStatistics,
 )
 from src.application.ports.readers.statistics.reader import StatisticsReader
-from src.infra.readers.statistics.aggregations import AnalyticsReports
+from src.infra.readers.statistics.aggregations import AnalyticsReports, confirmed_end
 from src.infra.readers.statistics.emoji import EmojiTotals
 
 
@@ -48,7 +48,7 @@ class ElasticsearchStatisticsReader(StatisticsReader):
     @override
     async def read(self, query: StatisticsQuery) -> ActivityStatistics:
         async with self._reports.open("activity-statistics", query) as aggregations:
-            period = replace(query, end=query.confirmed_end)
+            period = replace(query, end=confirmed_end(query))
             messages = await aggregations.message_total(period)
             authors = await aggregations.message_counts(period)
             additions = reactors = 0
@@ -61,7 +61,7 @@ class ElasticsearchStatisticsReader(StatisticsReader):
             duration, occupied, peak = _voice_statistics(changes)
 
             return ActivityStatistics(
-                data_as_of=query.confirmed_end,
+                data_as_of=period.end,
                 messages=messages,
                 unique_authors=len(authors),
                 reaction_additions=additions,
@@ -74,7 +74,7 @@ class ElasticsearchStatisticsReader(StatisticsReader):
     @override
     async def read_member(self, query: MemberStatisticsQuery) -> MemberStatistics:
         async with self._reports.open("member-statistics", query) as aggregations:
-            period = replace(query, end=query.confirmed_end)
+            period = replace(query, end=confirmed_end(query))
             messages = await aggregations.message_counts(period, user_id=query.user_id)
             voice = await aggregations.voice_durations(period, user_id=query.user_id)
             additions: Counter[str] = Counter()
@@ -102,7 +102,7 @@ class ElasticsearchStatisticsReader(StatisticsReader):
 
             return MemberStatistics(
                 user_id=query.user_id,
-                data_as_of=query.confirmed_end,
+                data_as_of=period.end,
                 channels=tuple(
                     MemberChannelStatistics(
                         channel_id=channel,

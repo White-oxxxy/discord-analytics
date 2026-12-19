@@ -2,9 +2,6 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Literal
 
-from src.application.ports.readers.message_feed.exception import (
-    InvalidMessageProjectionException,
-)
 from src.application.ports.readers.read_model import BaseReadModel
 
 
@@ -39,19 +36,6 @@ class MessageReadModel(BaseReadModel):
     deleted: bool = False
     text: str | None = field(default=None, repr=False)
     media: tuple[MessageMedia, ...] | None = field(default=None, repr=False)
-
-    def __post_init__(self) -> None:
-        if (
-            self.aggregate_version < 0
-            or not self.guild_discord_id
-            or not self.channel_discord_id
-            or not self.message_discord_id
-            or any(
-                t is not None and t.utcoffset() is None
-                for t in (self.sent_at, self.edited_at)
-            )
-        ):
-            raise InvalidMessageProjectionException()
 
 
 @dataclass(

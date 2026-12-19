@@ -7,6 +7,7 @@ from src.application.ports.readers.stage_instance.exception import (
 from src.application.ports.readers.stage_instance.query import StageInstanceQuery
 from src.application.ports.readers.stage_instance.read_model import StageInstance
 from src.application.ports.readers.stage_instance.reader import StageInstanceReader
+from src.application.ports.readers.validator import validate_page
 from src.infra.projections.indices import AnalyticsIndex
 from src.infra.readers.base import ElasticsearchPageReader
 from src.infra.readers.filters import any_of, missing, overlap, period, terms
@@ -15,6 +16,8 @@ from src.infra.readers.filters import any_of, missing, overlap, period, terms
 class ElasticsearchStageInstanceReader(ElasticsearchPageReader, StageInstanceReader):
     @override
     async def read(self, query: StageInstanceQuery) -> Page[StageInstance]:
+        validate_page(query)
+
         known = overlap(
             query.start, query.end, start_field="started_at", end_field="ended_at"
         )

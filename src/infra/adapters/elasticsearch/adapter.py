@@ -13,6 +13,7 @@ from elasticsearch import (
     TransportError,
 )
 
+from src.infra.adapters.elasticsearch.config_validator import validate_index_name
 from src.infra.adapters.elasticsearch.exception import (
     ElasticsearchBulkException,
     ElasticsearchException,
@@ -110,6 +111,8 @@ class ElasticsearchAdapter:
         *,
         extend_mapping: bool = False,
     ) -> None:
+        validate_index_name(index.name)
+
         with _ElasticsearchOperation("create_index", index.name):
             if not await self._client.indices.exists(index=index.name):
                 try:
@@ -139,6 +142,8 @@ class ElasticsearchAdapter:
         index: ElasticsearchIndex,
         document: ElasticsearchDocument,
     ) -> None:
+        validate_index_name(index.name)
+
         with _ElasticsearchOperation(
             "index",
             index.name,
@@ -164,6 +169,8 @@ class ElasticsearchAdapter:
         index: ElasticsearchIndex,
         documents: Sequence[ElasticsearchDocument],
     ) -> None:
+        validate_index_name(index.name)
+
         if not documents:
             return
 
@@ -200,6 +207,8 @@ class ElasticsearchAdapter:
         index: ElasticsearchIndex,
         document_id: str,
     ) -> dict[str, Any] | None:
+        validate_index_name(index.name)
+
         with _ElasticsearchOperation(
             "get",
             index.name,
@@ -223,6 +232,8 @@ class ElasticsearchAdapter:
         index: ElasticsearchIndex,
         document_id: str,
     ) -> bool:
+        validate_index_name(index.name)
+
         with _ElasticsearchOperation(
             "delete",
             index.name,
@@ -245,6 +256,9 @@ class ElasticsearchAdapter:
         self,
         indices: Sequence[ElasticsearchIndex],
     ) -> ElasticsearchSnapshot:
+        for index in indices:
+            validate_index_name(index.name)
+
         names = tuple(index.name for index in indices)
 
         if not names:
@@ -277,6 +291,8 @@ class ElasticsearchAdapter:
         aggregations: Mapping[str, Any] | None = None,
         snapshot: ElasticsearchSnapshot | None = None,
     ) -> dict[str, Any]:
+        validate_index_name(index.name)
+
         with _ElasticsearchOperation("search", index.name):
             pit = None
 

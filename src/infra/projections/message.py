@@ -7,6 +7,7 @@ from src.application.ports.readers.message_feed.projection_writer import (
     MessageProjectionWriter,
 )
 from src.application.ports.readers.message_feed.read_model import MessageReadModel
+from src.application.projection.message.validator import MessageProjectionValidator
 from src.infra.adapters.elasticsearch.adapter import (
     ElasticsearchAdapter,
     ElasticsearchDocument,
@@ -80,6 +81,8 @@ class ElasticsearchMessageProjectionWriter(MessageProjectionWriter):
 
     @override
     async def save(self, message: MessageReadModel) -> None:
+        MessageProjectionValidator.validate_model(message)
+
         fields = {
             "index": self._index.name,
             "guild_discord_id": message.guild_discord_id,

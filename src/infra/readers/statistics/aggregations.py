@@ -11,6 +11,7 @@ from src.application.ports.readers.statistics.query import (
     EmojiTopQuery,
     StatisticsQuery,
 )
+from src.application.ports.readers.statistics.validator import validate_report
 from src.domain.values.reaction.base import ReactionType
 from src.infra.adapters.elasticsearch.adapter import (
     ElasticsearchAdapter,
@@ -52,12 +53,16 @@ return params.metric == 'start' ? start : end;
 """
 
 
+def confirmed_end(query: StatisticsQuery) -> datetime:
+    return min(query.end, query.data_as_of)
+
+
 def _interval_script(query: StatisticsQuery, metric: str) -> Filter:
     return {
         "source": _INTERVAL,
         "params": {
             "lower": (query.start.astimezone(UTC) - _EPOCH) // _MICROSECOND,
-            "upper": (query.confirmed_end.astimezone(UTC) - _EPOCH) // _MICROSECOND,
+            "upper": (confirmed_end(query).astimezone(UTC) - _EPOCH) // _MICROSECOND,
             "metric": metric,
         },
     }
@@ -180,7 +185,7 @@ class AnalyticsAggregations:
             self._indices[AnalyticsIndex.VOICE_SESSIONS],
             [
                 *scope_filters(query),
-                overlap(query.start, query.confirmed_end),
+                overlap(query.start, confirmed_end(query)),
                 *terms(user_id=user_id),
             ],
             [_dimension(field)],
@@ -205,7 +210,7 @@ class AnalyticsAggregations:
         for metric, delta in (("start", 1), ("end", -1)):
             buckets = self._buckets(
                 self._indices[AnalyticsIndex.VOICE_SESSIONS],
-                [*scope_filters(query), overlap(query.start, query.confirmed_end)],
+                [*scope_filters(query), overlap(query.start, confirmed_end(query))],
                 [
                     {
                         "timestamp": {
@@ -238,6 +243,8 @@ class AnalyticsReports:
         operation: str,
         query: StatisticsQuery | EmojiTopQuery,
     ) -> AsyncGenerator[AnalyticsAggregations]:
+        validate_report(query)
+
         with reading(operation, query, StatisticsException):
             indices = [self._indices[AnalyticsIndex.REACTION_HISTORY]]
 

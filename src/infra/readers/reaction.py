@@ -10,7 +10,9 @@ from src.application.ports.readers.reaction.read_model import (
     ReactionEvent,
 )
 from src.application.ports.readers.reaction.reader import ReactionReader
+from src.application.ports.readers.reaction.validator import validate_active_reactions
 from src.application.ports.readers.read_model import Page
+from src.application.ports.readers.validator import validate_page
 from src.infra.projections.indices import AnalyticsIndex
 from src.infra.readers.base import ElasticsearchPageReader, reading
 from src.infra.readers.filters import period, scope_filters, terms
@@ -19,6 +21,8 @@ from src.infra.readers.filters import period, scope_filters, terms
 class ElasticsearchReactionReader(ElasticsearchPageReader, ReactionReader):
     @override
     async def read_history(self, query: ReactionHistoryQuery) -> Page[ReactionEvent]:
+        validate_page(query)
+
         return await self._page(
             query,
             AnalyticsIndex.REACTION_HISTORY,
@@ -39,6 +43,8 @@ class ElasticsearchReactionReader(ElasticsearchPageReader, ReactionReader):
 
     @override
     async def read_active(self, query: ActiveReactionsQuery) -> MessageReactions | None:
+        validate_active_reactions(query)
+
         with reading("active-reactions", query, ReactionException):
             response = await self._adapter.search(
                 self._indices[AnalyticsIndex.ACTIVE_REACTIONS],

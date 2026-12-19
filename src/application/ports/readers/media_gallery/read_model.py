@@ -2,7 +2,6 @@ from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
-from src.application.ports.readers.exception import InvalidAnalyticsQueryException
 from src.application.ports.readers.query import PageCursor
 
 
@@ -33,7 +32,11 @@ class MessageGallery:
     media: tuple[GalleryItem, ...] | None
 
 
-@dataclass(frozen=True, slots=True, kw_only=True)
+@dataclass(
+    frozen=True,
+    slots=True,
+    kw_only=True,
+)
 class GalleryEntry:
     guild_id: str
     channel_id: str
@@ -43,18 +46,22 @@ class GalleryEntry:
     media: GalleryItem
 
 
-@dataclass(frozen=True, slots=True, kw_only=True)
+@dataclass(
+    frozen=True,
+    slots=True,
+    kw_only=True,
+)
 class GalleryCursor:
     previous_message: PageCursor | None
     message_id: str
     offset: int
 
-    def __post_init__(self) -> None:
-        if not self.message_id or type(self.offset) is not int or self.offset < 0:
-            raise InvalidAnalyticsQueryException()
 
-
-@dataclass(frozen=True, slots=True, kw_only=True)
+@dataclass(
+    frozen=True,
+    slots=True,
+    kw_only=True,
+)
 class GalleryPage:
     items: tuple[GalleryEntry, ...]
     total: int
