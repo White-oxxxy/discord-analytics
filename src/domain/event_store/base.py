@@ -4,11 +4,10 @@ from enum import StrEnum
 from uuid import UUID
 
 from src.domain.event.base import DomainEvent
-from src.domain.event_store.exception import (
-    EventNotRegisteredException,
-    InvalidStreamKeyException,
-)
+from src.domain.event_store.exception import EventNotRegisteredException
+from src.domain.validators.stream_key import validate_stream_key
 from src.domain.values.aggregate import AggregateVersion
+from src.domain.values.base import CompositeValueObject
 from src.domain.values.entity import EntityIdValue
 
 
@@ -63,20 +62,13 @@ class AggregateType(StrEnum):
     slots=True,
     kw_only=True,
 )
-class StreamKey:
+class StreamKey(CompositeValueObject):
     aggregate_type: AggregateType
     guild_id: str
     entity_id: str
 
     def __post_init__(self) -> None:
-        if (
-            not isinstance(self.aggregate_type, AggregateType)
-            or not isinstance(self.guild_id, str)
-            or not self.guild_id
-            or not isinstance(self.entity_id, str)
-            or not self.entity_id
-        ):
-            raise InvalidStreamKeyException()
+        validate_stream_key(self)
 
 
 class EventStore(ABC):

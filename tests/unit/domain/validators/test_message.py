@@ -1,4 +1,5 @@
 from dataclasses import replace
+from unittest.mock import patch
 
 import pytest
 
@@ -12,6 +13,8 @@ from src.domain.aggregates.message.exception import (
     DifferentMessagesGuildIdException,
 )
 from src.domain.event.message import MessageCreatedDomainEvent
+from src.domain.policies.message import MessageObservationPolicy
+from src.domain.validators.message import MessageObservationValidator
 from src.domain.values.channel import ChannelDiscordIdValue
 from src.domain.values.guild import GuildDiscordIdValue
 from src.domain.values.message.base import MessageDiscordIdValue
@@ -38,3 +41,25 @@ def test_wrong_stream_is_rejected_before_duplicate_filter_and_on_replay() -> Non
     with pytest.raises(DifferentMessagesEventsException):
         message.observe(replace(first, message_discord_id=MessageDiscordIdValue("999")))
     assert message.pull_events() == [first]
+
+
+def test_message_key_checked_once_before_recording_and_during_replay(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    first = make_event(MessageCreatedDomainEvent)
+    message = MessageAggregate(id=first.aggregate_id)
+
+    with patch.object(
+        MessageObservationValidator,
+        "validate",
+        wraps=MessageObservationValidator.validate,
+    ) as validate:
+        message.observe(first)
+        validate.assert_called_once_with(message, first)
+
+    history = message.pull_events()
+    monkeypatch.delattr(MessageObservationPolicy, "accepts")
+    restored = MessageAggregate.rehydrate(history)
+
+    assert restored.message_discord_id == first.message_discord_id
+    assert not restored.pull_events()

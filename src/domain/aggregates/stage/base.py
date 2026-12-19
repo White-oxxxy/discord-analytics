@@ -62,17 +62,17 @@ class StageInstanceAggregate(ActivityAggregate):
         self,
         event: StageInstanceDomainEvent,
     ) -> None:
-        self._validate_event(event)
+        if not StageObservationPolicy.accepts(self, event):
+            self._check_stream(event)
+            self._validate_event(event)
+            return
 
-        if StageObservationPolicy.accepts(self, event):
-            self._apply(event)
+        self._apply(event)
 
     def _validate_event(
         self,
         event: StageInstanceDomainEvent,
     ) -> None:
-        self._check_stream(event)
-
         if self.guild_discord_id is not None and (
             self.guild_discord_id != event.guild_discord_id
             or self.stage_instance_discord_id != event.stage_instance_discord_id

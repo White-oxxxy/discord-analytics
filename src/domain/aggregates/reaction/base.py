@@ -52,17 +52,17 @@ class MessageReactionAggregate(ActivityAggregate):
         self,
         event: ReactionDomainEvent,
     ) -> None:
-        self._validate_event(event=event)
+        if self.closed:
+            self._check_stream(event)
+            self._validate_event(event)
+            return
 
-        if not self.closed:
-            self._apply(event=event)
+        self._apply(event)
 
     def _validate_event(
         self,
         event: ReactionDomainEvent,
     ) -> ReactionStreamKey:
-        self._check_stream(event=event)
-
         key = (
             event.guild_discord_id,
             event.channel_discord_id,

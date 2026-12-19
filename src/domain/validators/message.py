@@ -1,8 +1,5 @@
 from typing import TYPE_CHECKING
 
-from src.domain.aggregates.activity.exception import (
-    ActivitysEventsBelongToDifferentStreamsException,
-)
 from src.domain.aggregates.message.exception import (
     DifferentMessagesChannelIdException,
     DifferentMessagesEventsException,
@@ -17,9 +14,6 @@ if TYPE_CHECKING:
 class MessageObservationValidator:
     @staticmethod
     def validate(message: MessageAggregate, event: MessageDomainEvent) -> None:
-        if message.id != event.aggregate_id:
-            raise ActivitysEventsBelongToDifferentStreamsException()
-
         if (
             message.guild_discord_id is not None
             and message.guild_discord_id != event.guild_discord_id

@@ -3,6 +3,8 @@ from typing import Any
 
 import pytest
 
+from src.domain.event_store.base import AggregateType, StreamKey
+from src.domain.event_store.exception import InvalidStreamKeyException
 from src.domain.values.base import (
     BaseValueObject,
     CompositeValueObject,
@@ -38,6 +40,7 @@ from src.domain.values.voice.exception import InvalidVoiceFlagsException
 @pytest.mark.parametrize(
     "value_type",
     [
+        StreamKey,
         MessageContentValue,
         MessageMediaValue,
         EmojiKeyValue,
@@ -48,6 +51,23 @@ from src.domain.values.voice.exception import InvalidVoiceFlagsException
 def test_composite_value_contract(value_type: type[BaseValueObject]) -> None:
     assert issubclass(value_type, CompositeValueObject)
     assert not issubclass(value_type, SimpleValueObject)
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("aggregate_type", "Message"),
+        ("guild_id", ""),
+        ("guild_id", " "),
+        ("entity_id", ""),
+        ("entity_id", None),
+    ],
+)
+def test_invalid_stream_key(field: str, value: Any) -> None:
+    key = StreamKey(aggregate_type=AggregateType.MESSAGE, guild_id="11", entity_id="44")
+
+    with pytest.raises(InvalidStreamKeyException):
+        replace(key, **{field: value})
 
 
 def test_simple_and_composite_values_share_the_base_contract() -> None:

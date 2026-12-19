@@ -14,9 +14,11 @@ from src.domain.event.message import (
     MessageDiscoveredInHistoryDomainEvent,
     MessageDomainEvent,
     MessageEditedDomainEvent,
-    MessageOriginRecordedDomainEvent,
 )
-from src.domain.policies.message import MessageContentUpdatePolicy
+from src.domain.policies.message import (
+    MessageContentUpdatePolicy,
+    MessageObservationPolicy,
+)
 from src.domain.validators.message import MessageObservationValidator
 from src.domain.values.channel import ChannelDiscordIdValue
 from src.domain.values.guild import GuildDiscordIdValue
@@ -49,39 +51,9 @@ class MessageAggregate(ActivityAggregate):
     sent_at: datetime | None = None
 
     def observe(self, event: MessageDomainEvent) -> None:
-        MessageObservationValidator.validate(self, event)
-
-        if (
-            isinstance(event, MessageOriginRecordedDomainEvent)
-            and self.sent_at is not None
-        ):
-            content_at = event.edited_at or event.sent_at
-
-            fills_author = (
-                self.author_discord_id is None and event.author_discord_id is not None
-            )
-            fills_webhook = (
-                self.webhook_discord_id is None and event.webhook_discord_id is not None
-            )
-            updates_content = MessageContentUpdatePolicy.select(
-                self,
-                event.content,
-                content_at,
-            )
-
-            fills_type = self.message_type is None and event.message_type is not None
-            fills_bot = self.author_is_bot is None and event.author_is_bot is not None
-
-            if not (
-                fills_author
-                or fills_webhook
-                or fills_type
-                or fills_bot
-                or updates_content is not None
-            ):
-                return
-
-        if isinstance(event, MessageDeletedDomainEvent) and self.deleted_at is not None:
+        if not MessageObservationPolicy.accepts(self, event):
+            self._check_stream(event)
+            MessageObservationValidator.validate(self, event)
             return
 
         self._apply(event)

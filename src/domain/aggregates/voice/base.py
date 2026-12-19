@@ -118,7 +118,6 @@ class VoiceAggregate(ActivityAggregate):
         if not isinstance(event, VoiceDomainEvent):
             raise EventTypeIsntBelongToVoiceException()
 
-        self._check_stream(event=event)
         self._check_member(
             user_discord_id=event.user_discord_id,
             guild_discord_id=event.guild_discord_id,
