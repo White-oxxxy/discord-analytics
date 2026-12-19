@@ -13,6 +13,7 @@ from src.infra.adapters.inbox_outbox.message import InboxSubscription
 from src.infra.adapters.message_broker.integration_events.guild_history import (
     GuildMemberRoleRecordedIntegrationEvent,
     GuildMembershipRecordedIntegrationEvent,
+    effective_at,
 )
 from src.infra.adapters.message_broker.integration_events.guild_member import (
     GuildMemberSnapshotIntegrationEvent,
@@ -54,10 +55,10 @@ async def test_member_history_and_retry(
         with pytest.raises(IntegrationEventNotRegisteredException):
             outgoing.to_message(decoded)
 
-    assert member_exit.effective_at == member_exit.observed_at
+    assert effective_at(member_exit) == member_exit.observed_at
     assert member_exit.observed_at.date() < member_exit.accurate_at.date()
     assert corrected_exit.observed_at == member_exit.observed_at
-    assert corrected_exit.effective_at.date() < member_exit.effective_at.date()
+    assert effective_at(corrected_exit).date() < effective_at(member_exit).date()
     assert corrected_exit.fact_id == member_exit.fact_id
     assert corrected_exit.event_id != member_exit.event_id
     assert corrected_exit.revision == member_exit.revision + 1
@@ -79,7 +80,7 @@ async def test_role_history(
     assert decoded == event
     assert decoded.delivery == "resume"
     assert decoded.occurred_at is None
-    assert decoded.effective_at == role_change.observed_at
+    assert effective_at(decoded) == role_change.observed_at
 
 
 async def test_late_join_and_reentry(
@@ -115,7 +116,7 @@ async def test_late_join_and_reentry(
         decoded = await codec.decode(topic, data, type(event))
         assert decoded == event
         assert decoded.membership_id != member_exit.membership_id
-    assert joined.effective_at < discovered.effective_at
+    assert effective_at(joined) < effective_at(discovered)
     assert joined.fact_id == discovered.fact_id
 
 

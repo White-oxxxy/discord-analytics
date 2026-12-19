@@ -31,10 +31,6 @@ class GuildHistoryIntegrationEvent(GuildDirectoryIntegrationEvent):
     first_conflicting_at: datetime | None = None
     retracted: bool
 
-    @property
-    def effective_at(self) -> datetime:
-        return self.occurred_at or self.observed_at
-
 
 @dataclass(
     frozen=True,
@@ -57,3 +53,7 @@ class GuildMemberRoleRecordedIntegrationEvent(GuildHistoryIntegrationEvent):
     action: Literal[
         "initial", "assigned", "removed", "role_deleted", "membership_ended"
     ]
+
+
+def effective_at(event: GuildHistoryIntegrationEvent) -> datetime:
+    return event.occurred_at or event.observed_at
