@@ -5,7 +5,11 @@ from typing import override
 from src.application.command.voice.observe_voice_state.command import (
     ObserveVoiceStateCommand,
 )
+from src.application.command.voice.observe_voice_state.exception import (
+    InvalidObservationException,
+)
 from src.application.command.voice.state import VoiceStateHandler
+from src.application.command.voice.validator import validate_voice
 
 logger = logging.getLogger(__name__)
 
@@ -27,6 +31,8 @@ class ObserveVoiceStateCommandHandler(
         )
 
         with log_context:
+            validate_voice(command, InvalidObservationException)
+
             log_context.unchanged = not await self._observe_state(
                 command,
                 snapshot=False,

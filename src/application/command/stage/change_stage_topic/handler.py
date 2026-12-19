@@ -6,9 +6,11 @@ from src.application.command.stage.change_stage_topic.command import (
     ChangeStageTopicCommand,
 )
 from src.application.command.stage.change_stage_topic.exception import (
+    InvalidObservationException,
     ObservationIdentityConflictException,
 )
 from src.application.command.stage.observation import StageObservationHandler
+from src.application.command.stage.validator import validate_stage
 from src.domain.event.stage import StageTopicChangedDomainEvent
 from src.domain.values.channel import ChannelDiscordIdValue
 from src.domain.values.guild import GuildDiscordIdValue
@@ -37,6 +39,8 @@ class ChangeStageTopicCommandHandler(
         )
 
         with log_context:
+            validate_stage(command, InvalidObservationException)
+
             stage = await self._load_stage(
                 command, ObservationIdentityConflictException
             )

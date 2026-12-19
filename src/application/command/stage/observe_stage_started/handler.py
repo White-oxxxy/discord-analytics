@@ -7,8 +7,10 @@ from src.application.command.stage.observe_stage_started.command import (
     ObserveStageStartedCommand,
 )
 from src.application.command.stage.observe_stage_started.exception import (
+    InvalidObservationException,
     ObservationIdentityConflictException,
 )
+from src.application.command.stage.validator import validate_stage
 from src.domain.event.stage import StageInstanceStartedDomainEvent
 from src.domain.values.channel import ChannelDiscordIdValue
 from src.domain.values.guild import GuildDiscordIdValue
@@ -37,6 +39,8 @@ class ObserveStageStartedCommandHandler(
         )
 
         with log_context:
+            validate_stage(command, InvalidObservationException)
+
             stage = await self._load_stage(
                 command, ObservationIdentityConflictException
             )

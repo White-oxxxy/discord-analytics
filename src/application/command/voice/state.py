@@ -3,9 +3,7 @@ from dataclasses import dataclass
 from src.application.command.observation import (
     ObservationCommand,
     ObservationHandler,
-    valid_id,
 )
-from src.application.command.voice.exception import CommandHandlerVoiceException
 from src.domain.aggregates.voice.base import VoiceAggregate
 from src.domain.event_store.base import AggregateType, StreamKey
 from src.domain.values.channel import ChannelDiscordIdValue
@@ -23,16 +21,6 @@ class VoiceStateCommand(ObservationCommand):
     user_id: str
     channel_id: str | None = None
     flags: VoiceFlagsValue | None = None
-
-    def _validate_state(self, error: type[CommandHandlerVoiceException]) -> None:
-        self._validate_observation(error, self.user_id)
-        if self.channel_id is not None and (
-            not valid_id(self.channel_id) or self.flags is None
-        ):
-            raise error()
-
-        if self.flags is not None and not isinstance(self.flags, VoiceFlagsValue):
-            raise error()
 
 
 @dataclass(

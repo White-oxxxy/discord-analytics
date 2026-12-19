@@ -7,8 +7,10 @@ from src.application.command.reaction.observe_reaction_added.command import (
     ObserveReactionAddedCommand,
 )
 from src.application.command.reaction.observe_reaction_added.exception import (
+    InvalidObservationException,
     ObservationIdentityConflictException,
 )
+from src.application.command.reaction.validator import validate_reaction
 from src.domain.event.reaction import ReactionAddedDomainEvent
 from src.domain.values.channel import ChannelDiscordIdValue
 from src.domain.values.guild import GuildDiscordIdValue
@@ -35,6 +37,8 @@ class ObserveReactionAddedCommandHandler(
         )
 
         with log_context:
+            validate_reaction(command, InvalidObservationException)
+
             reactions = await self._open_reactions(
                 guild_id=command.guild_id,
                 channel_id=command.channel_id,

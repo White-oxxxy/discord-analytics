@@ -189,15 +189,22 @@ async def test_conflict_prevents_publication(
     bus.publish.assert_not_awaited()
 
 
-def test_invalid_observation(command: ObserveMessageCreatedCommand) -> None:
-    with pytest.raises(InvalidObservationException):
-        replace(command, channel_id=" ")
+async def test_invalid_observation(
+    handler: ObserveMessageCreatedCommandHandler,
+    command: ObserveMessageCreatedCommand,
+    store: AsyncMock,
+    bus: AsyncMock,
+) -> None:
+    for invalid in (
+        replace(command, channel_id=" "),
+        replace(command, observed_at=command.observed_at.replace(tzinfo=None)),
+        replace(command, edited_at=command.sent_at - timedelta(seconds=1)),
+    ):
+        with pytest.raises(InvalidObservationException):
+            await handler.handle(invalid)
 
-    with pytest.raises(InvalidObservationException):
-        replace(command, observed_at=command.observed_at.replace(tzinfo=None))
-
-    with pytest.raises(InvalidObservationException):
-        replace(command, edited_at=command.sent_at - timedelta(seconds=1))
+    store.get_or_create_stream.assert_not_awaited()
+    bus.publish.assert_not_awaited()
 
 
 @pytest.mark.parametrize(

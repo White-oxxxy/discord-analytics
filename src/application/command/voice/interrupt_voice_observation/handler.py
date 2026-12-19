@@ -6,6 +6,10 @@ from src.application.command.observation import ObservationHandler
 from src.application.command.voice.interrupt_voice_observation.command import (
     InterruptVoiceObservationCommand,
 )
+from src.application.command.voice.interrupt_voice_observation.exception import (
+    InvalidObservationException,
+)
+from src.application.command.voice.validator import validate_voice
 from src.domain.aggregates.voice.base import VoiceAggregate
 from src.domain.event_store.base import AggregateType, StreamKey
 from src.domain.values.guild import GuildDiscordIdValue
@@ -30,6 +34,8 @@ class InterruptVoiceObservationCommandHandler(
         )
 
         with log_context:
+            validate_voice(command, InvalidObservationException)
+
             key = StreamKey(
                 aggregate_type=AggregateType.VOICE,
                 guild_id=command.guild_id,

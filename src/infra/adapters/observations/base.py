@@ -1,3 +1,4 @@
+from src.domain.validators.values import non_blank
 from src.infra.adapters.inbox_outbox.exception.inbox import (
     InboxMessageRejectedException,
 )
@@ -11,6 +12,7 @@ class ObservationValidator:
     def validate_metadata(event: DiscordObservation) -> None:
         if (
             event.source_context != "Collector"
+            or not non_blank(event.guild_id)
             or event.event_version != 1
             or event.aggregate_type != "DiscordObservation"
             or event.aggregate_id != str(event.observation_id)

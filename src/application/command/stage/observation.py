@@ -4,8 +4,6 @@ from src.application.command.observation import ObservationCommand, ObservationH
 from src.application.command.stage.exception import CommandHandlerStageException
 from src.domain.aggregates.stage.base import StageInstanceAggregate
 from src.domain.event_store.base import AggregateType, StreamKey
-from src.domain.values.stage.base import StageInstanceDiscordIdValue
-from src.domain.values.stage.exception import StageInstanceValueException
 
 
 @dataclass(
@@ -16,15 +14,6 @@ from src.domain.values.stage.exception import StageInstanceValueException
 class StageObservationCommand(ObservationCommand):
     stage_instance_id: str
     channel_id: str
-
-    def _validate_stage(self, error: type[CommandHandlerStageException]) -> None:
-        self._validate_observation(error, self.channel_id, self.stage_instance_id)
-
-        try:
-            StageInstanceDiscordIdValue(self.stage_instance_id)
-
-        except StageInstanceValueException as err:
-            raise error() from err
 
 
 @dataclass(

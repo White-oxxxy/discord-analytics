@@ -4,7 +4,7 @@ from typing import Literal
 
 from src.application.command.exception import CommandHandlerException
 from src.application.command.message.streams import MessageStreamHandler
-from src.application.command.observation import ObservationCommand, aware, valid_id
+from src.application.command.observation import ObservationCommand
 from src.domain.factories.message import MessageEventFactory
 from src.domain.values.message.base import MessageContentValue
 
@@ -25,24 +25,6 @@ class MessageOriginCommand(ObservationCommand):
     message_type: int | None = None
     author_is_bot: bool | None = None
     content: MessageContentValue | None = field(default=None, repr=False)
-
-    def _validate_origin(self, error: type[CommandHandlerException]) -> None:
-        self._validate_observation(error, self.channel_id, self.message_id)
-
-        if (
-            not aware(self.sent_at)
-            or (
-                self.edited_at is not None
-                and (not aware(self.edited_at) or self.edited_at < self.sent_at)
-            )
-            or (self.author_id is not None and not valid_id(self.author_id))
-            or (self.webhook_id is not None and not valid_id(self.webhook_id))
-            or (
-                self.content is not None
-                and not isinstance(self.content, MessageContentValue)
-            )
-        ):
-            raise error()
 
 
 @dataclass(

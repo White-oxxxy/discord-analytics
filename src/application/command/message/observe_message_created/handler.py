@@ -6,9 +6,11 @@ from src.application.command.message.observe_message_created.command import (
     ObserveMessageCreatedCommand,
 )
 from src.application.command.message.observe_message_created.exception import (
+    InvalidObservationException,
     ObservationIdentityConflictException,
 )
 from src.application.command.message.origin import MessageOriginHandler
+from src.application.command.message.validator import validate_message
 
 logger = logging.getLogger(__name__)
 
@@ -30,6 +32,8 @@ class ObserveMessageCreatedCommandHandler(
         )
 
         with log_context:
+            validate_message(command, InvalidObservationException)
+
             log_context.unchanged = not await self._record_origin(
                 command,
                 conflict=ObservationIdentityConflictException,

@@ -36,7 +36,7 @@ class MessageObservationValidator:
                 return
             case MessagesBulkDeletionObservedIntegrationEvent(
                 event_type="messages.bulk_deleted"
-            ):
+            ) if event.message_ids:
                 return
             case _:
                 raise InboxMessageRejectedException(event_id=event.event_id)

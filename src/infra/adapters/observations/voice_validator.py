@@ -1,3 +1,4 @@
+from src.domain.validators.values import non_blank
 from src.infra.adapters.inbox_outbox.exception.inbox import (
     InboxMessageRejectedException,
 )
@@ -15,7 +16,7 @@ from src.infra.adapters.observations.base import ObservationValidator
 class VoiceObservationValidator:
     @staticmethod
     def validate(event: BaseIntegrationEvent) -> None:
-        if not isinstance(event, VoiceObservation):
+        if not isinstance(event, VoiceObservation) or not non_blank(event.user_id):
             raise InboxMessageRejectedException(event_id=event.event_id)
         ObservationValidator.validate_metadata(event)
 

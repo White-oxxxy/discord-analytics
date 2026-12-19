@@ -6,9 +6,11 @@ from src.application.command.message.observe_message_edited.command import (
     ObserveMessageEditedCommand,
 )
 from src.application.command.message.observe_message_edited.exception import (
+    InvalidObservationException,
     ObservationIdentityConflictException,
 )
 from src.application.command.message.streams import MessageStreamHandler
+from src.application.command.message.validator import validate_message
 from src.domain.event.message import MessageEditedDomainEvent
 from src.domain.values.channel import ChannelDiscordIdValue
 from src.domain.values.guild import GuildDiscordIdValue
@@ -35,6 +37,8 @@ class ObserveMessageEditedCommandHandler(
         )
 
         with log_context:
+            validate_message(command, InvalidObservationException)
+
             message = await self._load_message(
                 guild_id=command.guild_id,
                 channel_id=command.channel_id,

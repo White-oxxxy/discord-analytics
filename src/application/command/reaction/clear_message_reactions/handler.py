@@ -7,8 +7,10 @@ from src.application.command.reaction.clear_message_reactions.command import (
     ClearMessageReactionsCommand,
 )
 from src.application.command.reaction.clear_message_reactions.exception import (
+    InvalidObservationException,
     ObservationIdentityConflictException,
 )
+from src.application.command.reaction.validator import validate_reaction
 from src.domain.event.reaction import ReactionsClearedDomainEvent
 from src.domain.values.channel import ChannelDiscordIdValue
 from src.domain.values.guild import GuildDiscordIdValue
@@ -34,6 +36,8 @@ class ClearMessageReactionsCommandHandler(
         )
 
         with log_context:
+            validate_reaction(command, InvalidObservationException)
+
             reactions = await self._open_reactions(
                 guild_id=command.guild_id,
                 channel_id=command.channel_id,

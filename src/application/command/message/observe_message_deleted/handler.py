@@ -6,9 +6,11 @@ from src.application.command.message.observe_message_deleted.command import (
     ObserveMessageDeletedCommand,
 )
 from src.application.command.message.observe_message_deleted.exception import (
+    InvalidObservationException,
     ObservationIdentityConflictException,
 )
 from src.application.command.message.streams import MessageStreamHandler
+from src.application.command.message.validator import validate_message
 
 logger = logging.getLogger(__name__)
 
@@ -30,6 +32,8 @@ class ObserveMessageDeletedCommandHandler(
         )
 
         with log_context:
+            validate_message(command, InvalidObservationException)
+
             log_context.unchanged = not await self._delete_messages(
                 command=command,
                 channel_id=command.channel_id,

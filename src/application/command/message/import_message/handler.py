@@ -4,9 +4,11 @@ from typing import override
 
 from src.application.command.message.import_message.command import ImportMessageCommand
 from src.application.command.message.import_message.exception import (
+    InvalidObservationException,
     ObservationIdentityConflictException,
 )
 from src.application.command.message.origin import MessageOriginHandler
+from src.application.command.message.validator import validate_message
 
 logger = logging.getLogger(__name__)
 
@@ -28,6 +30,8 @@ class ImportMessageCommandHandler(
         )
 
         with log_context:
+            validate_message(command, InvalidObservationException)
+
             log_context.unchanged = not await self._record_origin(
                 command,
                 conflict=ObservationIdentityConflictException,

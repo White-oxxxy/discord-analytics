@@ -1,3 +1,5 @@
+from src.domain.validators.discord_id import DiscordIdValidator
+from src.domain.validators.values import non_blank
 from src.infra.adapters.inbox_outbox.exception.inbox import (
     InboxMessageRejectedException,
 )
@@ -16,7 +18,9 @@ from src.infra.adapters.observations.base import ObservationValidator
 class StageObservationValidator:
     @staticmethod
     def validate(event: BaseIntegrationEvent) -> None:
-        if not isinstance(event, StageObservation):
+        if not isinstance(
+            event, StageObservation
+        ) or not DiscordIdValidator.is_positive_decimal(event.stage_instance_id):
             raise InboxMessageRejectedException(event_id=event.event_id)
         ObservationValidator.validate_metadata(event)
 
@@ -30,7 +34,7 @@ class StageObservationValidator:
                     event_type="stage.updated", source="gateway"
                 )
             ):
-                if 1 <= len(event.topic) <= 120:
+                if non_blank(event.topic) and len(event.topic) <= 120:
                     return
             case StageDeletionObservedIntegrationEvent(
                 event_type="stage.deleted", source="gateway"

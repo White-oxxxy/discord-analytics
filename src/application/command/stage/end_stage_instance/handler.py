@@ -6,9 +6,11 @@ from src.application.command.stage.end_stage_instance.command import (
     EndStageInstanceCommand,
 )
 from src.application.command.stage.end_stage_instance.exception import (
+    InvalidObservationException,
     ObservationIdentityConflictException,
 )
 from src.application.command.stage.observation import StageObservationHandler
+from src.application.command.stage.validator import validate_stage
 from src.domain.event.stage import StageInstanceEndedDomainEvent
 from src.domain.values.channel import ChannelDiscordIdValue
 from src.domain.values.guild import GuildDiscordIdValue
@@ -34,6 +36,8 @@ class EndStageInstanceCommandHandler(
         )
 
         with log_context:
+            validate_stage(command, InvalidObservationException)
+
             stage = await self._load_stage(
                 command, ObservationIdentityConflictException
             )

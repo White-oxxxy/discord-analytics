@@ -4,21 +4,11 @@ from datetime import datetime
 from uuid import UUID
 
 from src.application.command.base import BaseCommand, BaseCommandHandler
-from src.application.command.exception import CommandHandlerException
 from src.application.handler_log import HandlerLogContext
 from src.application.ports.event_bus import EventBus
 from src.domain.aggregates.activity.base import ActivityAggregate
 from src.domain.event.base import DomainEvent
 from src.domain.event_store.base import EventStore, StreamKey
-from src.domain.validators.values import non_blank
-
-
-def valid_id(value: object) -> bool:
-    return non_blank(value)
-
-
-def aware(value: object) -> bool:
-    return isinstance(value, datetime) and value.utcoffset() is not None
 
 
 @dataclass(
@@ -31,20 +21,6 @@ class ObservationCommand(BaseCommand):
     guild_id: str
     observed_at: datetime
     occurred_at: datetime | None = None
-
-    def _validate_observation(
-        self,
-        error: type[CommandHandlerException],
-        *identifiers: str,
-    ) -> None:
-        if (
-            not isinstance(self.observation_id, UUID)
-            or not valid_id(self.guild_id)
-            or not all(valid_id(value) for value in identifiers)
-            or not aware(self.observed_at)
-            or (self.occurred_at is not None and not aware(self.occurred_at))
-        ):
-            raise error()
 
 
 @dataclass(
