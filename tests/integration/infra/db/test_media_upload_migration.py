@@ -10,7 +10,11 @@ from src.application.ports.media_storage.metadata import (
     MediaReservation,
     MediaUpload,
 )
-from src.application.ports.media_storage.reference import MediaReference
+from src.application.ports.media_storage.reference import (
+    MediaReference,
+    media_file_id,
+    media_object_key,
+)
 from src.infra.adapters.media_files.adapter import SQLAlchemyMediaFileDataMapper
 from src.infra.db.models.media_file import MediaFileModel
 
@@ -53,8 +57,8 @@ async def test_existing_media_survives_migration(session: AsyncSession) -> None:
                     VALUES (:file_id, '11', :key, 'image/gif', 123, :checksum, 'PENDING')"""
             ),
             {
-                "file_id": reference.file_id,
-                "key": reference.object_key,
+                "file_id": media_file_id(reference),
+                "key": media_object_key(reference),
                 "checksum": upload.checksum,
             },
         )

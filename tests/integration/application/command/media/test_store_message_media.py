@@ -28,7 +28,11 @@ from src.application.ports.media_storage.metadata import (
     UploadState,
 )
 from src.application.ports.media_storage.port import MediaFile, MediaStorage
-from src.application.ports.media_storage.reference import MediaReference
+from src.application.ports.media_storage.reference import (
+    MediaReference,
+    media_file_id,
+    media_object_key,
+)
 from src.infra.adapters.inbox_outbox.message import InboxSubscription, MessageStatus
 from src.infra.adapters.media_files.handler import MediaStagedHandler
 from src.infra.adapters.media_files.processor import MediaUploadProcessor
@@ -97,7 +101,9 @@ async def processor(
             yield await scope.get(MediaUploadProcessor)
 
         finally:
-            await client.delete_object(Bucket=media_bucket, Key=REFERENCE.object_key)
+            await client.delete_object(
+                Bucket=media_bucket, Key=media_object_key(REFERENCE)
+            )
             await client.delete_bucket(Bucket=media_bucket)
 
 
@@ -137,14 +143,14 @@ async def test_transfer_after_message_deletion_and_repeat_confirmation(
     assert await processor.process_next() == UploadState.READY
     assert await processor.process_next() is None
     storage = await scope.get(MediaStorage)
-    assert await storage.download(REFERENCE.object_key) == MEDIA
+    assert await storage.download(media_object_key(REFERENCE)) == MEDIA
 
     again = replace(staged, event_id=uuid4())
     assert await receive(processors, scope, again) == MessageStatus.PROCESSED
     assert await processor.process_next() is None
     async with session.begin():
         row = (await session.scalars(select(MediaFileModel))).one()
-        assert row.file_id == REFERENCE.file_id
+        assert row.file_id == media_file_id(REFERENCE)
         assert row.capture_id == staged.capture_id
         assert row.status == "READY"
         assert row.attempts == 1
@@ -176,11 +182,11 @@ async def test_outbox_failure_recovers_without_second_download(
     storage = await scope.get(MediaStorage)
     with monkeypatch.context() as patch:
         failure = AsyncMock(side_effect=RuntimeError("outbox unavailable"))
-        patch.setattr(bus, "publish_media_stored", failure)
+        patch.setattr(bus, "publish", failure)
         with pytest.raises(RuntimeError, match="outbox unavailable"):
             await processor.process_next()
 
-    assert await storage.download(REFERENCE.object_key) == MEDIA
+    assert await storage.download(media_object_key(REFERENCE)) == MEDIA
     assert await processor.process_next() is None
     async with session.begin():
         assert await session.scalar(select(OutboxMessageModel)) is None
@@ -267,26 +273,26 @@ async def test_conflicting_s3_object_is_never_overwritten(
 ) -> None:
     storage = await scope.get(MediaStorage)
     other = replace(MEDIA, data=b"other")
-    await storage.upload(REFERENCE.object_key, other)
+    await storage.upload(media_object_key(REFERENCE), other)
     assert await receive(processors, scope, staged) == MessageStatus.PROCESSED
     assert await processor.process_next() == UploadState.FAILED
     assert await processor.process_next() is None
-    assert await storage.download(REFERENCE.object_key) == other
+    assert await storage.download(media_object_key(REFERENCE)) == other
     async with session.begin():
         assert await session.scalar(select(OutboxMessageModel)) is None
         row = (await session.scalars(select(MediaFileModel))).one()
         assert row.last_error_code == "MediaIntegrityException"
         assert row.lease_token is None
 
-    await storage.delete(REFERENCE.object_key)
+    await storage.delete(media_object_key(REFERENCE))
     files = await scope.get(MediaFileDataMapper)
     async with session.begin():
-        assert await files.requeue(REFERENCE.file_id)
+        assert await files.requeue(media_file_id(REFERENCE))
 
     async with session.begin():
         result = await session.execute(
             select(MediaFileModel, func.now()).where(
-                MediaFileModel.file_id == REFERENCE.file_id
+                MediaFileModel.file_id == media_file_id(REFERENCE)
             )
         )
         queued, now = result.one()
@@ -366,7 +372,7 @@ async def test_source_integrity_failure_blocks_upload_and_confirmation(
     assert await receive(processors, scope, invalid) == MessageStatus.PROCESSED
     assert await processor.process_next() == UploadState.FAILED
     storage = await scope.get(MediaStorage)
-    assert await storage.inspect(REFERENCE.object_key) is None
+    assert await storage.inspect(media_object_key(REFERENCE)) is None
     assert await session.scalar(select(OutboxMessageModel)) is None
 
 
@@ -390,5 +396,5 @@ async def test_concurrent_write_is_verified_before_confirmation(
 
     monkeypatch.setattr(storage, "upload", concurrent_upload)
     assert await processor.process_next() == UploadState.FAILED
-    assert await storage.download(REFERENCE.object_key) == other
+    assert await storage.download(media_object_key(REFERENCE)) == other
     assert await session.scalar(select(OutboxMessageModel)) is None

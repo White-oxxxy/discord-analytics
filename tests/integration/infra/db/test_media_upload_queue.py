@@ -7,7 +7,7 @@ from src.application.ports.media_storage.metadata import (
     MediaReservation,
     MediaUpload,
 )
-from src.application.ports.media_storage.reference import MediaReference
+from src.application.ports.media_storage.reference import MediaReference, media_file_id
 from src.infra.adapters.media_files.adapter import SQLAlchemyMediaFileDataMapper
 
 
@@ -50,7 +50,7 @@ async def test_requeued_file_is_available_to_next_worker(session: AsyncSession) 
             )
 
         async with session.begin():
-            assert await files.requeue(upload.reference.file_id)
+            assert await files.requeue(media_file_id(upload.reference))
 
 
 async def test_locked_file_does_not_block_another_capture(

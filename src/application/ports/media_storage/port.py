@@ -23,13 +23,13 @@ class MediaFile:
     data: bytes = field(repr=False)
     content_type: str
 
-    @property
-    def metadata(self) -> MediaFileMetadata:
-        return MediaFileMetadata(
-            content_type=self.content_type,
-            size_bytes=len(self.data),
-            checksum=sha256(self.data).hexdigest(),
-        )
+
+def media_metadata(media: MediaFile) -> MediaFileMetadata:
+    return MediaFileMetadata(
+        content_type=media.content_type,
+        size_bytes=len(media.data),
+        checksum=sha256(media.data).hexdigest(),
+    )
 
 
 @dataclass

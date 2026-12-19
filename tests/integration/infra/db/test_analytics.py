@@ -8,7 +8,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from types_aiobotocore_s3.client import S3Client
 
 from src.application.ports.media_storage.port import MediaFile, MediaStorage
-from src.application.ports.media_storage.reference import MediaReference
+from src.application.ports.media_storage.reference import (
+    MediaReference,
+    media_file_id,
+    media_object_key,
+)
 from src.domain.event.message import MessageCreatedDomainEvent
 from src.infra.adapters.event_store.mapper import DomainEventModelMapper
 from src.infra.db.convertors.event_store import AggregateStreamModelConvertor
@@ -108,11 +112,11 @@ async def test_media_metadata_and_s3(
     await client.create_bucket(Bucket=media_bucket)
 
     try:
-        await storage.upload(reference.object_key, media)
+        await storage.upload(media_object_key(reference), media)
         file = MediaFileDTO(
             guild_id=reference.guild_id,
-            file_id=reference.file_id,
-            object_key=reference.object_key,
+            file_id=media_file_id(reference),
+            object_key=media_object_key(reference),
             status="READY",
             size_bytes=len(media.data),
             content_type=media.content_type,
@@ -123,5 +127,5 @@ async def test_media_metadata_and_s3(
         assert await storage.download(stored.object_key) == media
 
     finally:
-        await storage.delete(reference.object_key)
+        await storage.delete(media_object_key(reference))
         await client.delete_bucket(Bucket=media_bucket)

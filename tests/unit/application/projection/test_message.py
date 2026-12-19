@@ -1,8 +1,13 @@
 from datetime import timedelta
+from uuid import UUID
 
 import pytest
 
-from src.application.ports.media_storage.reference import MediaReference
+from src.application.ports.media_storage.reference import (
+    MediaReference,
+    media_file_id,
+    media_object_key,
+)
 from src.application.ports.readers.message_feed.exception import (
     InvalidMessageProjectionException,
 )
@@ -39,6 +44,15 @@ def test_unknown_and_empty_media(media: tuple[()] | None) -> None:
     assert aggregate.pull_events() == [event]
 
 
+def test_media_identity_matches_existing_objects() -> None:
+    reference = MediaReference(
+        guild_id="11", message_id="44", source="attachment", media_id="321"
+    )
+
+    assert media_file_id(reference) == UUID("e8a28930-da7c-563c-88ca-310a35b97a3f")
+    assert media_object_key(reference) == "media/e8a28930-da7c-563c-88ca-310a35b97a3f"
+
+
 def test_media_ownership_and_deleted_message() -> None:
     event = make_event(MessageCreatedDomainEvent)
     aggregate = MessageAggregate(id=event.aggregate_id)
@@ -54,13 +68,12 @@ def test_media_ownership_and_deleted_message() -> None:
     reference = MediaReference(
         guild_id="11", message_id="44", source="attachment", media_id="321"
     )
-    assert gallery.media[0].file_id == reference.file_id
-    assert (
+    assert gallery.media[0].file_id == media_file_id(reference)
+    assert media_file_id(
         MediaReference(
             guild_id="12", message_id="44", source="attachment", media_id="321"
-        ).file_id
-        != reference.file_id
-    )
+        )
+    ) != media_file_id(reference)
 
     deleted = make_event(MessageDeletedDomainEvent)
     deleted.aggregate_id = event.aggregate_id

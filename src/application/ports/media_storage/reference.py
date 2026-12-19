@@ -14,15 +14,20 @@ class MediaReference:
     source: str
     media_id: str
 
-    @property
-    def file_id(self) -> UUID:
-        identity = json.dumps(
-            (self.guild_id, self.message_id, self.source, self.media_id),
-            separators=(",", ":"),
-        )
 
-        return uuid5(NAMESPACE_URL, f"analytics:media:{identity}")
+def media_file_id(reference: MediaReference) -> UUID:
+    identity = json.dumps(
+        (
+            reference.guild_id,
+            reference.message_id,
+            reference.source,
+            reference.media_id,
+        ),
+        separators=(",", ":"),
+    )
 
-    @property
-    def object_key(self) -> str:
-        return f"media/{self.file_id}"
+    return uuid5(NAMESPACE_URL, f"analytics:media:{identity}")
+
+
+def media_object_key(reference: MediaReference) -> str:
+    return f"media/{media_file_id(reference)}"

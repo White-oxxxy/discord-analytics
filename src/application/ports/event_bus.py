@@ -1,14 +1,13 @@
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 
-from src.application.ports.media_storage.metadata import MediaUpload
+from src.application.event.media import MediaStored
 from src.domain.event.base import DomainEvent
+
+type PublishedEvent = DomainEvent | MediaStored
 
 
 @dataclass
 class EventBus(ABC):
     @abstractmethod
-    async def publish(self, event: DomainEvent) -> None: ...
-
-    @abstractmethod
-    async def publish_media_stored(self, upload: MediaUpload) -> None: ...
+    async def publish(self, event: PublishedEvent) -> None: ...

@@ -8,7 +8,7 @@ from elasticsearch import AsyncElasticsearch
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.application.ports.media_storage.reference import MediaReference
+from src.application.ports.media_storage.reference import MediaReference, media_file_id
 from src.application.ports.readers.media_gallery.exception import MediaGalleryException
 from src.application.projection.exception import IncompleteStreamException
 from src.application.projection.message.handler import MessageProjectionHandler
@@ -136,7 +136,7 @@ async def test_retry_after_indexing(
     ref = MediaReference(
         guild_id="11", message_id="44", source="attachment", media_id="321"
     )
-    assert gallery["_source"]["media"][0]["file_id"] == str(ref.file_id)
+    assert gallery["_source"]["media"][0]["file_id"] == str(media_file_id(ref))
     assert "https://" not in str(gallery["_source"])
     assert "https://" not in str(result["_source"])
 

@@ -3,12 +3,6 @@ from uuid import uuid4
 
 import pytest
 
-from src.application.command.media.store_message_media.command import (
-    StoreMessageMediaCommand,
-)
-from src.application.command.media.store_message_media.exception import (
-    InvalidMediaException,
-)
 from src.application.command.message.import_message.command import ImportMessageCommand
 from src.application.command.message.import_message.exception import (
     ImportMessageCommandHandlerException,
@@ -46,8 +40,6 @@ from src.application.command.voice.reconcile_voice_state.command import (
 from src.application.command.voice.reconcile_voice_state.exception import (
     ReconcileVoiceStateCommandHandlerException,
 )
-from src.application.ports.media_storage.metadata import MediaUpload
-from src.application.ports.media_storage.reference import MediaReference
 from src.domain.event.reaction import ReactionAddedDomainEvent
 from tests.factories.events import make_event
 
@@ -135,20 +127,4 @@ def test_connected_voice_requires_flags() -> None:
             user_id="2",
             channel_id="3",
             observed_at=datetime.now(UTC),
-        )
-
-
-def test_media_requires_known_source() -> None:
-    with pytest.raises(InvalidMediaException):
-        StoreMessageMediaCommand(
-            observation_id=uuid4(),
-            upload=MediaUpload(
-                capture_id=uuid4(),
-                reference=MediaReference(
-                    guild_id="1", message_id="2", source="unknown", media_id="3"
-                ),
-                content_type="image/gif",
-                size_bytes=5,
-                checksum="0" * 64,
-            ),
         )

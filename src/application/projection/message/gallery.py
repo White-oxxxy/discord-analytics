@@ -3,7 +3,7 @@ from uuid import UUID
 from adaptix import P
 from adaptix.conversion import impl_converter, link, link_function
 
-from src.application.ports.media_storage.reference import MediaReference
+from src.application.ports.media_storage.reference import MediaReference, media_file_id
 from src.application.ports.readers.media_gallery.read_model import (
     GalleryItem,
     MessageGallery,
@@ -33,12 +33,14 @@ def _gallery_media(message: MessageReadModel) -> tuple[GalleryItem, ...] | None:
     return tuple(
         _gallery_item(
             item,
-            MediaReference(
-                guild_id=message.guild_discord_id,
-                message_id=message.message_discord_id,
-                source=item.source,
-                media_id=item.media_discord_id,
-            ).file_id,
+            media_file_id(
+                MediaReference(
+                    guild_id=message.guild_discord_id,
+                    message_id=message.message_discord_id,
+                    source=item.source,
+                    media_id=item.media_discord_id,
+                )
+            ),
         )
         for item in media
     )

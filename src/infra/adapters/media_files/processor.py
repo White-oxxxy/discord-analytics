@@ -3,6 +3,7 @@ from asyncio import timeout
 from dataclasses import dataclass
 from datetime import timedelta
 
+from src.application.event.media import MediaStored
 from src.application.ports.event_bus import EventBus
 from src.application.ports.media_source.exception import (
     MediaSourceConflictException,
@@ -19,7 +20,15 @@ from src.application.ports.media_storage.metadata import (
     MediaUploadLease,
     UploadState,
 )
-from src.application.ports.media_storage.port import MediaFileMetadata, MediaStorage
+from src.application.ports.media_storage.port import (
+    MediaFileMetadata,
+    MediaStorage,
+    media_metadata,
+)
+from src.application.ports.media_storage.reference import (
+    media_file_id,
+    media_object_key,
+)
 from src.application.ports.transactional_manager import TransactionalManager
 from src.infra.adapters.log.constants import LogType
 from src.infra.adapters.log.context import LogContext
@@ -53,7 +62,7 @@ class MediaUploadProcessor:
         upload = lease.upload
         with LogContext(
             operation="media_upload.process_next",
-            file_id=upload.reference.file_id,
+            file_id=media_file_id(upload.reference),
             aggregate_id=upload.capture_id,
         ):
             try:
@@ -78,12 +87,12 @@ class MediaUploadProcessor:
 
                     return None
 
-                await self._event_bus.publish_media_stored(upload)
+                await self._event_bus.publish(MediaStored(upload=upload))
 
             logger.info(
                 msg="Media upload: verified file and queued confirmation",
                 extra={
-                    "file_id": upload.reference.file_id,
+                    "file_id": media_file_id(upload.reference),
                     "log_type": LogType.DEV,
                 },
             )
@@ -91,7 +100,7 @@ class MediaUploadProcessor:
             return UploadState.READY
 
     async def _copy(self, upload: MediaUpload) -> None:
-        key = upload.reference.object_key
+        key = media_object_key(upload.reference)
         expected = MediaFileMetadata(
             content_type=upload.content_type,
             size_bytes=upload.size_bytes,
@@ -103,7 +112,7 @@ class MediaUploadProcessor:
                 upload.capture_id,
                 size_bytes=upload.size_bytes,
             )
-            if media.metadata != expected:
+            if media_metadata(media) != expected:
                 raise MediaSourceConflictException()
 
             try:
@@ -113,7 +122,7 @@ class MediaUploadProcessor:
                 logger.debug(
                     msg="Media upload: checking concurrent write",
                     extra={
-                        "file_id": upload.reference.file_id,
+                        "file_id": media_file_id(upload.reference),
                         "log_type": LogType.DEV,
                     },
                 )
@@ -150,7 +159,7 @@ class MediaUploadProcessor:
             msg="Media upload: attempt failed",
             extra={
                 "error_type": type(error).__name__,
-                "file_id": lease.upload.reference.file_id,
+                "file_id": media_file_id(lease.upload.reference),
                 "outcome": state.value,
                 "log_type": LogType.DEV,
             },

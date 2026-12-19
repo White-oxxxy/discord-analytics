@@ -18,7 +18,11 @@ from src.application.ports.media_storage.metadata import (
     MediaUploadLease,
     UploadState,
 )
-from src.application.ports.media_storage.reference import MediaReference
+from src.application.ports.media_storage.reference import (
+    MediaReference,
+    media_file_id,
+    media_object_key,
+)
 from src.infra.adapters.log.constants import LogType
 from src.infra.adapters.log.context import LogContext
 from src.infra.db.models.media_file import MediaFileModel
@@ -35,9 +39,9 @@ class SQLAlchemyMediaFileDataMapper(MediaFileDataMapper):
         reference = upload.reference
 
         return and_(
-            MediaFileModel.file_id == reference.file_id,
+            MediaFileModel.file_id == media_file_id(reference),
             MediaFileModel.guild_id == reference.guild_id,
-            MediaFileModel.object_key == reference.object_key,
+            MediaFileModel.object_key == media_object_key(reference),
             MediaFileModel.content_type == upload.content_type,
             MediaFileModel.size_bytes == upload.size_bytes,
             MediaFileModel.checksum == upload.checksum,
@@ -62,17 +66,19 @@ class SQLAlchemyMediaFileDataMapper(MediaFileDataMapper):
     @override
     async def reserve(self, upload: MediaUpload) -> MediaReservation:
         reference = upload.reference
-        with LogContext(operation="media_files.reserve", file_id=reference.file_id):
+        file_id = media_file_id(reference)
+
+        with LogContext(operation="media_files.reserve", file_id=file_id):
             statement = (
                 insert(MediaFileModel)
                 .values(
-                    file_id=reference.file_id,
+                    file_id=file_id,
                     capture_id=upload.capture_id,
                     guild_id=reference.guild_id,
                     message_id=reference.message_id,
                     source=reference.source,
                     media_id=reference.media_id,
-                    object_key=reference.object_key,
+                    object_key=media_object_key(reference),
                     content_type=upload.content_type,
                     size_bytes=upload.size_bytes,
                     checksum=upload.checksum,
@@ -155,7 +161,11 @@ class SQLAlchemyMediaFileDataMapper(MediaFileDataMapper):
             source=row.source,
             media_id=row.media_id,
         )
-        if reference.file_id != row.file_id or reference.object_key != row.object_key:
+
+        if (
+            media_file_id(reference) != row.file_id
+            or media_object_key(reference) != row.object_key
+        ):
             return None
 
         return MediaUpload(
@@ -270,7 +280,7 @@ class SQLAlchemyMediaFileDataMapper(MediaFileDataMapper):
     async def mark_ready(self, lease: MediaUploadLease) -> bool:
         with LogContext(
             operation="media_files.mark_ready",
-            file_id=lease.upload.reference.file_id,
+            file_id=media_file_id(lease.upload.reference),
         ):
             statement = (
                 update(MediaFileModel)
@@ -296,7 +306,7 @@ class SQLAlchemyMediaFileDataMapper(MediaFileDataMapper):
     ) -> bool:
         with LogContext(
             operation="media_files.record_failure",
-            file_id=lease.upload.reference.file_id,
+            file_id=media_file_id(lease.upload.reference),
         ):
             retry = retry_after is not None
             statement = (

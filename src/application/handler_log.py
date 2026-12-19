@@ -5,6 +5,8 @@ from types import TracebackType
 from typing import override
 from uuid import UUID
 
+from structlog.contextvars import bind_contextvars
+
 from src.infra.adapters.log.constants import LogType
 from src.infra.adapters.log.context import LogContext
 
@@ -30,6 +32,10 @@ class HandlerLogContext(LogContext):
     def __enter__(self) -> None:
         super().__enter__()
         self._started_at = perf_counter_ns()
+
+    def bind_identifiers(self, **identifiers: str | UUID | None) -> None:
+        self._fields.update(identifiers)
+        self._tokens = bind_contextvars(**identifiers) | self._tokens
 
     @override
     def __exit__(

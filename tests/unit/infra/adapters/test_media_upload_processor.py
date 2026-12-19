@@ -13,7 +13,11 @@ from src.application.ports.media_storage.metadata import (
     MediaUploadLease,
     UploadState,
 )
-from src.application.ports.media_storage.port import MediaFile, MediaStorage
+from src.application.ports.media_storage.port import (
+    MediaFile,
+    MediaStorage,
+    media_metadata,
+)
 from src.application.ports.media_storage.reference import MediaReference
 from src.application.ports.transactional_manager import TransactionalManager
 from src.infra.adapters.media_files.processor import MediaUploadProcessor
@@ -33,7 +37,7 @@ async def test_unconfirmed_transfer_cannot_release_collector_copy(failure: str) 
         capture_id=uuid4(),
         content_type=media.content_type,
         size_bytes=len(media.data),
-        checksum=media.metadata.checksum,
+        checksum=media_metadata(media).checksum,
     )
     lease = MediaUploadLease(upload=upload, token=uuid4(), attempts=1)
     files = AsyncMock(spec=MediaFileDataMapper)
@@ -62,7 +66,7 @@ async def test_unconfirmed_transfer_cannot_release_collector_copy(failure: str) 
         files.record_failure.assert_not_awaited()
 
     elif failure == "lost_lease":
-        storage.inspect.return_value = media.metadata
+        storage.inspect.return_value = media_metadata(media)
         files.mark_ready.return_value = False
         assert await processor.process_next() is None
         files.mark_ready.assert_awaited_once_with(lease)
@@ -70,7 +74,7 @@ async def test_unconfirmed_transfer_cannot_release_collector_copy(failure: str) 
 
     else:
         corrupt = MediaFile(data=b"other", content_type=media.content_type)
-        storage.inspect.side_effect = [None, corrupt.metadata]
+        storage.inspect.side_effect = [None, media_metadata(corrupt)]
         files.record_failure.return_value = True
         assert await processor.process_next() == UploadState.FAILED
         files.mark_ready.assert_not_awaited()
@@ -78,4 +82,4 @@ async def test_unconfirmed_transfer_cannot_release_collector_copy(failure: str) 
             lease, error_code="MediaIntegrityException", retry_after=None
         )
 
-    bus.publish_media_stored.assert_not_awaited()
+    bus.publish.assert_not_awaited()
