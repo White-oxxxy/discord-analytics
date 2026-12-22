@@ -1,3 +1,2 @@
 versions/ — ревизии Alembic для Analytics.
 legacy/ — исходные SQL-миграции для баз, созданных до Alembic.
-Порядок перехода описан в разделе «Миграции CockroachDB» в README.md сервиса.

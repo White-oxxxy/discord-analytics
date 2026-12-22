@@ -2,7 +2,6 @@
 name = "discord-analytics"
 version = "0.1.0"
 description = "Сервис аналитики активности на серверах Discord"
-readme = "README.md"
 requires-python = "==3.15.1"
 dependencies = [
     "adaptix>=3.0.0b13",

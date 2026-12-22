@@ -5,7 +5,6 @@ ENV UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
 COPY pyproject.toml uv.lock ./
 ARG UV_NO_DEV=true
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-install-project
-COPY README.md ./
 COPY src ./src
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-editable
 
