@@ -1,5 +1,5 @@
 from dataclasses import replace
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 
@@ -17,6 +17,7 @@ from src.infra.adapters.message_broker.integration_events.guild_directory import
 )
 from src.infra.adapters.message_broker.integration_events.guild_member import (
     GuildMemberRoles,
+    GuildMembershipEndedIntegrationEvent,
     GuildMemberSnapshotIntegrationEvent,
 )
 from src.infra.adapters.message_broker.integration_events.guild_role import (
@@ -43,6 +44,35 @@ async def test_member_sync_round_trip(
         assert incoming.to_event(message) == event
         with pytest.raises(IntegrationEventNotRegisteredException):
             outgoing.to_message(decoded)
+
+
+def test_invalid_departure_sources(
+    incoming: InboxEventMapper,
+    audit_departure: GuildMembershipEndedIntegrationEvent,
+) -> None:
+    for event in (
+        replace(audit_departure, end_reason="reconciliation"),
+        replace(audit_departure, end_reason="reconciliation", sync_id=UUID(int=0)),
+        replace(audit_departure, end_reason="gateway", sync_id=uuid4()),
+        replace(audit_departure, sync_id=uuid4()),
+        replace(audit_departure, left_at=audit_departure.end_observed_at),
+    ):
+        with pytest.raises(IntegrationEventConversionException):
+            incoming.to_message(event, subscription=InboxSubscription.COMMAND)
+
+
+def test_stored_departure_without_sync_is_not_inferred_as_audit(
+    incoming: InboxEventMapper,
+    audit_departure: GuildMembershipEndedIntegrationEvent,
+) -> None:
+    message = incoming.to_message(
+        audit_departure, subscription=InboxSubscription.COMMAND
+    )
+    message.payload["end_reason"] = "reconciliation"
+    message.payload.pop("sync_id", None)
+
+    with pytest.raises(IntegrationEventConversionException):
+        incoming.to_event(message)
 
 
 async def test_profile_and_roles(

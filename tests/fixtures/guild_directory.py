@@ -10,6 +10,9 @@ from src.infra.adapters.message_broker.integration_events.discord_profile import
 from src.infra.adapters.message_broker.integration_events.guild_directory import (
     GuildDirectoryIntegrationEvent,
 )
+from src.infra.adapters.message_broker.integration_events.guild_history import (
+    GuildMembershipRecordedIntegrationEvent,
+)
 from src.infra.adapters.message_broker.integration_events.guild_member import (
     GuildMemberRoles,
     GuildMembershipEndedIntegrationEvent,
@@ -80,11 +83,56 @@ def role_events() -> tuple[
     return role, deleted
 
 
-@pytest.fixture(params=["completed", "failed", "reconciliation"])
+@pytest.fixture
+def audit_departure(
+    member_exit: GuildMembershipRecordedIntegrationEvent,
+) -> GuildMembershipEndedIntegrationEvent:
+    return GuildMembershipEndedIntegrationEvent(
+        event_id=member_exit.fact_id,
+        accurate_at=member_exit.accurate_at,
+        aggregate_id=member_exit.aggregate_id,
+        aggregate_version=member_exit.aggregate_version,
+        guild_id=member_exit.guild_id,
+        user_id=member_exit.user_id,
+        membership_id=member_exit.membership_id,
+        end_observed_at=member_exit.observed_at,
+        end_reason="audit",
+    )
+
+
+@pytest.fixture(params=["completed", "failed", "reconciliation", "audit"])
 def member_events(
-    request: pytest.FixtureRequest, member_snapshot: GuildMemberSnapshotIntegrationEvent
+    request: pytest.FixtureRequest,
+    member_snapshot: GuildMemberSnapshotIntegrationEvent,
+    member_exit: GuildMembershipRecordedIntegrationEvent,
+    audit_departure: GuildMembershipEndedIntegrationEvent,
 ) -> tuple[GuildDirectoryIntegrationEvent, ...]:
     member = member_snapshot
+
+    if request.param == "audit":
+        member = replace(member, accurate_at=member.valid_from)
+        fact = replace(
+            member_exit,
+            source="audit",
+            delivery="import",
+            last_confirmed_at=member.valid_from,
+            first_conflicting_at=member_exit.observed_at,
+        )
+        rejoined_at = fact.observed_at + timedelta(hours=1)
+        returned = GuildMemberSnapshotIntegrationEvent(
+            aggregate_id=member.aggregate_id,
+            aggregate_version=fact.aggregate_version + 1,
+            guild_id=member.guild_id,
+            user_id=member.user_id,
+            membership_id=uuid4(),
+            accurate_at=fact.accurate_at,
+            valid_from=rejoined_at,
+            joined_at=rejoined_at,
+            roles=GuildMemberRoles(role_ids=()),
+        )
+
+        return member, audit_departure, fact, returned
+
     sync_id = uuid4()
     started = GuildMemberSyncStartedIntegrationEvent(
         aggregate_id=str(sync_id),

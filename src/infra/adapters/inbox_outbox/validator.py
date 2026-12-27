@@ -15,6 +15,9 @@ from src.infra.adapters.message_broker.integration_events.base import (
 from src.infra.adapters.message_broker.integration_events.guild_history import (
     GuildHistoryIntegrationEvent,
 )
+from src.infra.adapters.message_broker.integration_events.guild_member import (
+    GuildMembershipEndedIntegrationEvent,
+)
 from src.infra.adapters.message_broker.integration_events.history_coverage import (
     HistoryCoverageIntegrationEvent,
 )
@@ -40,6 +43,10 @@ class IntegrationEventValidator:
 
         if isinstance(event, GuildHistoryIntegrationEvent):
             HistoryEventValidator.validate_fact(event)
+
+        elif isinstance(event, GuildMembershipEndedIntegrationEvent):
+            HistoryEventValidator.validate_departure(event)
+
         elif isinstance(event, HistoryCoverageIntegrationEvent):
             HistoryEventValidator.validate_coverage(event)
 
